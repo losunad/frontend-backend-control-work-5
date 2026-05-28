@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cw5_postgres
+    environment:
+      POSTGRES_USER: cw5
+      POSTGRES_PASSWORD: cw5
+      POSTGRES_DB: cw5db
+    ports:
+      - "5433:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cw5 -d cw5db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: cw5_redis
+    ports:
+      - "6380:6379"
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: cw5_rabbitmq
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+
+  backend:
+    build: ./backend
+    container_name: cw5_backend
+    environment:
+      PORT: 4000
+      DATABASE_URL: postgres://cw5:cw5@postgres:5432/cw5db
+      REDIS_URL: redis://redis:6379
+      RABBITMQ_URL: amqp://rabbitmq:5672
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      rabbitmq:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    container_name: cw5_frontend
+    ports:
+      - "5175:80"
+    depends_on:
+      - backend
+
+volumes:
+  pg_data:
